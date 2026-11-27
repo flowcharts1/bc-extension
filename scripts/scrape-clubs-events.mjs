@@ -257,8 +257,7 @@ async function isEventsListingPage(page) {
 async function isCalendarPage(page) {
   return page.evaluate(() => Boolean(
     document.querySelector('.calEvent[eid]') ||
-    document.querySelector('[id^="mon-"], [id^="tue-"], [id^="wed-"], [id^="thu-"], [id^="fri-"], [id^="sat-"], [id^="sun-"]') ||
-    /events calendar/i.test(document.title || '')
+    document.querySelector('[id^="mon-"], [id^="tue-"], [id^="wed-"], [id^="thu-"], [id^="fri-"], [id^="sat-"], [id^="sun-"]')
   )).catch(() => false);
 }
 
@@ -438,7 +437,12 @@ async function loginIfNeeded(page, returnUrl = eventPageUrl('374921'), pageReady
     await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
     if (/\/cas\/login/i.test(page.url())) {
       const errorText = await page.locator('.alert,.error,.errors,#msg,[role="alert"]').first().textContent({ timeout: 1000 }).catch(() => '');
-      if (errorText) console.log(`CAS page message: ${String(errorText).replace(/\s+/g, ' ').trim().slice(0, 200)}`);
+      if (errorText) {
+        const message = String(errorText).replace(/\s+/g, ' ').trim().slice(0, 200);
+        console.log(`CAS page message: ${message}`);
+        await writeLoginDebug(page, `CAS login rejected the submitted credentials: ${message}`);
+        throw new Error(`Brooklyn WebCentral rejected the login: ${message}`);
+      }
     }
     if (/\/cas\/brooklyn|\/webapp\/auth\/login/i.test(page.url())) {
       await page.waitForURL(/clubs\.brooklyn\.cuny\.edu/i, { timeout: 15000 }).catch(() => {});
@@ -1190,9 +1194,15 @@ async function main() {
   ]);
   const orgLookup = buildOrgLookup(clubDocs, orgDocs);
   const existingIds = buildExistingIdSet(existingEvents);
-  const existingClubEvents = existingEvents.filter(doc => normalize(doc.data.eventId || doc.id).startsWith('c_'));
+  const existingClubEvents = existingEvents.filter(doc => {
+    if (!normalize(doc.data.eventId || doc.id).startsWith('c_')) return false;
+    // Reconcile only events in the same date window used for ingestion. Past
+    // CampusGroups pages are slow and cannot affect the upcoming event feed.
+    const eventDateStr = normalize(doc.data.eventDateStr || doc.data.eventDate || doc.data.date);
+    return eventDateStr >= minPostingDate() && eventDateStr <= maxPostingDate();
+  });
   console.log(`Mobile JSON returned ${rawFeedEvents.length} raw events; filtering after checking the visible calendar.`);
-  console.log(`Reconciling ${existingClubEvents.length} existing CampusGroups event documents, including past events.`);
+  console.log(`Reconciling ${existingClubEvents.length} existing CampusGroups events in the upcoming date window.`);
 
   const browser = await chromium.launch({ headless: !headed });
   const context = await browser.newContext();
