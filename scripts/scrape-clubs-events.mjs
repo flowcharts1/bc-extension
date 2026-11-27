@@ -243,7 +243,8 @@ async function isEventDetailPage(page) {
   return page.evaluate(() => Boolean(
     document.querySelector('.rsvp__event-name') ||
     document.querySelector('#event_main_card') ||
-    document.querySelector('#event_details')
+    document.querySelector('#event_details') ||
+    (/\/_\/events\//i.test(window.location.pathname) && /clubs\.brooklyn\.cuny\.edu$/i.test(window.location.hostname))
   )).catch(() => false);
 }
 
@@ -463,7 +464,9 @@ async function parseEventPage(page, sourceUrl) {
   return page.evaluate(url => {
     const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
     const getText = selector => clean(document.querySelector(selector)?.textContent || '');
-    const title = getText('.rsvp__event-name');
+    const isCampusGroupsEventRoute = /\/_\/events\//i.test(new URL(url).pathname);
+    const pageTitle = clean(document.title || '').replace(/\s*\|\s*CampusGroups\s*$/i, '');
+    const title = getText('.rsvp__event-name') || (isCampusGroupsEventRoute ? pageTitle : '');
     const orgRoot = document.querySelector('.rsvp__event-org');
     const club = clean(orgRoot?.querySelector('.btn-link')?.textContent || orgRoot?.textContent || '');
     const dateParts = document.querySelectorAll('.card-block .col-md-4_5 p');
