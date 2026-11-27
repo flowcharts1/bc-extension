@@ -257,7 +257,8 @@ async function isEventsListingPage(page) {
 async function isCalendarPage(page) {
   return page.evaluate(() => Boolean(
     document.querySelector('.calEvent[eid]') ||
-    document.querySelector('[id^="mon-"], [id^="tue-"], [id^="wed-"], [id^="thu-"], [id^="fri-"], [id^="sat-"], [id^="sun-"]')
+    document.querySelector('[id^="mon-"], [id^="tue-"], [id^="wed-"], [id^="thu-"], [id^="fri-"], [id^="sat-"], [id^="sun-"]') ||
+    (/events calendar/i.test(document.title || '') && /^\/calendar\/?$/i.test(window.location.pathname))
   )).catch(() => false);
 }
 

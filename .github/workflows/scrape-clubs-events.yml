@@ -26,6 +26,14 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
+      - name: Check WebCentral secrets
+        env:
+          BC_WEBCENTRAL_USERNAME: ${{ secrets.BC_WEBCENTRAL_USERNAME }}
+          BC_WEBCENTRAL_PASSWORD: ${{ secrets.BC_WEBCENTRAL_PASSWORD }}
+        run: |
+          test -n "$BC_WEBCENTRAL_USERNAME" || { echo "BC_WEBCENTRAL_USERNAME secret is missing"; exit 1; }
+          test -n "$BC_WEBCENTRAL_PASSWORD" || { echo "BC_WEBCENTRAL_PASSWORD secret is missing"; exit 1; }
+
       - name: Scrape CampusGroups events
         env:
           BC_WEBCENTRAL_USERNAME: ${{ secrets.BC_WEBCENTRAL_USERNAME }}
